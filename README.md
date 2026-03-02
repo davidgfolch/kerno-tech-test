@@ -61,6 +61,7 @@ The codebase has **no existing tests**. Your agent's job is to figure out what t
 1. **CLI agent codebase**: Create a private Github repo and share it with @maxidelo, @MrBergin and @antoineFrau
 2. **Sample output**: the test suggestions your agent produces for the provided codebase
 3. **Used LLM**: LLM version used to generate the suggestions
+4. **Do not create PRs**: PRs won't be accepted and will be deleted immediately
 
 ## Tip
 
