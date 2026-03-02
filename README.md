@@ -64,6 +64,6 @@ The codebase has **no existing tests**. Your agent's job is to figure out what t
 
 ## Tip
 
-We strongly recommend installing and trying kerno.io, this will help you to deliver a better solution. There is no expecation of you to deliver an exact replica of our product but we'll be use it as a base for discussions
+We strongly recommend installing and trying [Kerno](https://kerno.io), this will help you to deliver a better solution. There is no expecation of you to deliver an exact replica of our product but we'll be use it as a base for discussions
 
 Good Luck!
