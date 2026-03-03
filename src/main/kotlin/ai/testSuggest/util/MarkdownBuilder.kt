@@ -16,7 +16,7 @@ object MarkdownBuilder {
             val file = "[${r.fileName}](${r.filePath})"
             val shownFile = if (lastFile == r.filePath) "" else file
             b.appendLine("| $shownFile | ${r.testName} | ${r.priority} | ${r.category} | ${r.description} | ${r.reasoning} |")
-            lastFile = file
+            lastFile = r.filePath
         }
         File(outputPath).writeText(b.toString())
         println("\nReport saved to $outputPath")

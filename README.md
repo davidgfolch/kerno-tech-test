@@ -1,5 +1,18 @@
 # Kerno - Senior Engineer Challenge: Build a Test Suggestion Agent
 
+## Solution
+
+I've created a second agent to review the initial analysis and improve it.
+
+Implemented with Antigravity - Gemini 3.1 Pro (high), plus refactors by hand.
+
+You can read [test-suggestions-report.md](test-suggestions-report.md).
+
+To regenerate report run 
+```
+gradlew run --args="service-under-test"
+```
+
 ## Overview
 
 Build a CLI agent that analyzes source code and suggests meaningful test cases. Your agent will use an LLM to reason about code and produce actionable test suggestions.

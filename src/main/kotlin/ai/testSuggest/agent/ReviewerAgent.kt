@@ -13,10 +13,6 @@ import kotlinx.serialization.json.Json
 
 class ReviewerAgent(val model: LLModel) {
 
-    init {
-        println("Using model '${model}' for Review Agent...")
-    }
-
     private val systemPromptMsg = """
         You are an expert QA Software Architect, specializing in Kotlin and backend systems.
         Your task is to review a provided list of test suggestions for a Room Reservation System.

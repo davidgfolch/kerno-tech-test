@@ -17,7 +17,7 @@ dependencies {
 }
 
 application {
-    mainClass.set("agent.MainKt")
+    mainClass.set("ai.testSuggest.MainKt")
 }
 
 kotlin {

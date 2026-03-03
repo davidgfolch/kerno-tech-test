@@ -22,40 +22,39 @@ class TestSuggestionCli : CliktCommand(name = "test-suggestion-agent") {
     private val targetPath by argument(help = "File or directory path to analyze")
     private val output by option("-o", "--output", help = "Output markdown file path").default("test-suggestions-report.md")
 
-    private val files = scanFiles(targetPath)
-    init {
-        if (files.isEmpty())
-            exitProcess(-1)
-    }
-
-    private val model = OllamaModels.Meta.LLAMA_3_2
-    private val analyzerAgent = AnalyzerAgent(model, buildProjectContext(files))
-    private val reviewerAgent = ReviewerAgent(model)
-
     override fun run() {
-        val rows = mutableListOf<Review>()
+        val files = scanFiles(targetPath)
+        if (files.isEmpty()) {
+            println("No files found to analyze.")
+            exitProcess(-1)
+        }
+        val model = OllamaModels.Meta.LLAMA_3_2
+        println("Using model '$model'...")
+        val analyzerAgent = AnalyzerAgent(model, buildProjectContext(files))
+        val reviewerAgent = ReviewerAgent(model)
+        val results = mutableListOf<Review>()
         runBlocking {
             files.forEach { file ->
-                processFile(file).ifPresent { result ->
+                processFile(file, analyzerAgent, reviewerAgent).ifPresent { result ->
                     logSuggestions(file, result.analyses)
-                    addRow(rows, file, result)
+                    addRows(results, file, result)
                 }
             }
         }
-        MarkdownBuilder.build(model.toString(), output, rows)
+        MarkdownBuilder.build(model.toString(), output, results)
     }
 
-    private suspend fun processFile(file: ScannedFile): Optional<Analyses> {
+    private suspend fun processFile(file: ScannedFile, analyzerAgent: AnalyzerAgent, reviewerAgent: ReviewerAgent): Optional<Analyses> {
         try {
-            val analysis = analyze(file)
-            return if (analysis.isPresent) review(file, analysis.get()) else analysis
+            val analysis = analyze(file, analyzerAgent)
+            return if (analysis.isPresent) review(file, analysis.get(), reviewerAgent) else analysis
         } catch (e: Exception) {
             println("❌ Failed to analyze ${file.path}: ${e.message}")
         }
         return Optional.empty()
     }
 
-    private suspend fun analyze(file: ScannedFile): Optional<Analyses> {
+    private suspend fun analyze(file: ScannedFile, analyzerAgent: AnalyzerAgent): Optional<Analyses> {
         println("Analyzing ${file.path}...")
         val result = analyzerAgent.analyze(file.content)
         return Optional.ofNullable(if (result.analyses.isEmpty()) {
@@ -64,7 +63,7 @@ class TestSuggestionCli : CliktCommand(name = "test-suggestion-agent") {
         } else result)
     }
 
-    private suspend fun review(file: ScannedFile, result: Analyses): Optional<Analyses> {
+    private suspend fun review(file: ScannedFile, result: Analyses, reviewerAgent: ReviewerAgent): Optional<Analyses> {
         println("Reviewing suggestions for ${file.path}...")
         val refinedRes = reviewerAgent.review(file.content, result)
         return Optional.ofNullable(if (refinedRes.analyses.isEmpty()) {
@@ -73,7 +72,7 @@ class TestSuggestionCli : CliktCommand(name = "test-suggestion-agent") {
         } else refinedRes)
     }
 
-    private fun addRow(rows: MutableList<Review>, file: ScannedFile, res: Analyses) {
+    private fun addRows(rows: MutableList<Review>, file: ScannedFile, res: Analyses) {
         res.analyses.map {
             Review.from(file.name, file.path, it)
         }.forEach { rows.add(it) }

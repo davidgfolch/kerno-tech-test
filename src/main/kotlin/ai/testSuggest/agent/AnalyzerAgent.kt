@@ -12,10 +12,6 @@ import ai.koog.prompt.llm.LLModel
 
 class AnalyzerAgent(val model: LLModel, projectContext: String) {
 
-    init {
-        println("Using model '$model'...")
-    }
-
     private val systemPromptMsg = """
         You are an expert software test engineer, specializing in Kotlin and backend systems. 
         Your task is to analyze source code for a Room Reservation System and suggest meaningful test cases.

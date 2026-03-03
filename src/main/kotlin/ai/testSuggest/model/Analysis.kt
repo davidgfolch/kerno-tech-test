@@ -1,5 +1,6 @@
 package ai.testSuggest.model
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -20,5 +21,6 @@ data class Analysis(
 
 @Serializable
 data class Analyses(
+    @SerialName("testSuggestions")
     val analyses: List<Analysis>
 )
