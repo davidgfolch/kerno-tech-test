@@ -8,54 +8,72 @@ import ai.koog.agents.core.dsl.extension.requestLLM
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.OllamaModels
 import kotlinx.serialization.json.Json
+import kotlin.text.trim
 
-class TestSuggestionAgent() {
+class TestSuggestionAgent(projectContext: String) {
+
+    init {
+        println("Using model '$MODEL'...")
+    }
 
     private val systemPromptMsg = """
-        You are an expert software test engineer. 
-        Your task is to analyze source code and suggest meaningful test cases.
-        The quality of suggestions matters more than quantity. Focus on real edge cases and business logic.
+        You are an expert software test engineer, specializing in Kotlin and backend systems. 
+        Your task is to analyze source code for a Room Reservation System and suggest meaningful test cases.
+        The quality of suggestions matters more than quantity. Focus on real edge cases, domain invariants, and business logic.
+        Do NOT suggest trivial tests like simple null checks or basic getter/setter tests unless they have specific business implications.
+
+        Here is the overall directory structure to give you context on the project:
+        ```text
+        $projectContext
+        ```
         
-        Respond ONLY with a valid JSON object matching this schema, no other text:
+        Respond ONLY with a valid JSON object matching this schema, no other text or explanation outside of the JSON. If you return markdown, ensure the valid JSON is inside the markdown code block.
         {
           "testSuggestions": [
             {
-              "testName": "String",
-              "description": "String",
-              "category": "String (happy path | edge case | error handling | boundary condition)",
-              "priority": "String (high | medium | low)"
+              "testName": "String (descriptive, following common convention e.g., 'should fail when reservation overlaps' or 'calculatePrice_withStackableDiscounts_appliesCorrectly')",
+              "description": "String (what the test verifies and why it matters)",
+              "category": "String (strictly one of: happy path, edge case, error handling, boundary condition)",
+              "priority": "String ((high | medium | low) with brief justification)",
+              "reasoning": "String (explain the specific business rule or domain logic this test targets based on the code)"
             }
           ]
         }
     """.trimIndent()
 
-    // Using the functionalStrategy as per docs
     private val strategy = functionalStrategy<String, String> { input ->
-        // Instruct the agent using system prompt context implicitly or just prepend it to the user input
-        // since functionalStrategy is high-level. 
-        // We'll pass the full context in the input for simplicity:
-        val response = requestLLM("$systemPromptMsg\n\nCode to analyze:\n\n```kotlin\n$input\n```\n\nProvide the test suggestions in JSON.")
+        val response = requestLLM(
+        "$systemPromptMsg\n\n" +
+        "Now analyze the following Kotlin file and provide test suggestions based strictly on its contents. " +
+        "Consider how it interacts with the rest of the Room Reservation System.\n\n" +
+        "```kotlin\n$input\n```\n\n" +
+        "Provide the test suggestions in JSON."
+        )
         response.asAssistantMessage().content
     }
 
     suspend fun analyze(code: String): TestSuggestionsResult {
-        println("Analyzing code with model 'OllamaModels.Meta.LLAMA_3_2'...")
-        
         val agent = AIAgent(
             promptExecutor = simpleOllamaAIExecutor(),
-            llmModel = OllamaModels.Meta.LLAMA_3_2,
-            strategy = strategy
-        )
-        val responseString = agent.run(code)
-        var cleanJson = responseString.trim()
-        val startBrace = cleanJson.indexOf('{')
-        val endBrace = cleanJson.lastIndexOf('}')
-        if (startBrace != -1 && endBrace != -1 && startBrace < endBrace) {
-            cleanJson = cleanJson.substring(startBrace, endBrace + 1)
-        } else {
-            return TestSuggestionsResult(emptyList())
+            llmModel = MODEL,
+            strategy = strategy)
+        val result = cleanOutput(agent.run(code))
+        return decode(result, result)
+    }
+
+    private fun cleanOutput(str: String): String {
+        // try to extract from markdown blocks first
+        val regex = "```(?:json)?\\s*(\\{.*\\})\\s*```".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val match = regex.find(str)
+        if (match != null) {
+            return match.groupValues[1].trim()
         }
-        return decode(cleanJson, responseString)
+        // fallback to finding the first { and last }
+        val startBrace = str.indexOf('{')
+        val endBrace = str.lastIndexOf('}')
+        return if (startBrace != -1 && endBrace != -1 && startBrace < endBrace) {
+            str.substring(startBrace, endBrace + 1).trim()
+        } else ""
     }
 
     private fun decode(cleanJson: String, responseString: String): TestSuggestionsResult {
@@ -63,7 +81,7 @@ class TestSuggestionAgent() {
             val format = Json { ignoreUnknownKeys = true; coerceInputValues = true }
             format.decodeFromString(TestSuggestionsResult.serializer(), cleanJson)
         } catch (e: Exception) {
-            println("Failed to parse JSON. Raw response: $responseString")
+            println("Failed to parse JSON. Raw response: $responseString \n$e")
             TestSuggestionsResult(emptyList())
         }
     }

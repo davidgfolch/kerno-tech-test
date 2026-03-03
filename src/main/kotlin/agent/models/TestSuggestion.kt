@@ -7,7 +7,8 @@ data class TestSuggestion(
     val testName: String,
     val description: String,
     val category: String,
-    val priority: String
+    val priority: String,
+    val reasoning: String
 )
 
 @Serializable
