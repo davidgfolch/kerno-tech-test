@@ -1,19 +1,19 @@
 package agent
 
-import agent.models.TestSuggestionsResult
+import agent.model.TestSuggestionsResult
+import agent.util.OutputParser.Companion.cleanOutput
+import agent.util.OutputParser.Companion.decode
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.functionalStrategy
 import ai.koog.agents.core.dsl.extension.asAssistantMessage
 import ai.koog.agents.core.dsl.extension.requestLLM
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
-import ai.koog.prompt.llm.OllamaModels
-import kotlinx.serialization.json.Json
-import kotlin.text.trim
+import ai.koog.prompt.llm.LLModel
 
-class TestSuggestionAgent(projectContext: String) {
+class TestSuggestionAgent(val model: LLModel, val projectContext: String) {
 
     init {
-        println("Using model '$MODEL'...")
+        println("Using model '$model'...")
     }
 
     private val systemPromptMsg = """
@@ -42,51 +42,25 @@ class TestSuggestionAgent(projectContext: String) {
     """.trimIndent()
 
     private val strategy = functionalStrategy<String, String> { input ->
-        val response = requestLLM(
-        "$systemPromptMsg\n\n" +
-        "Now analyze the following Kotlin file and provide test suggestions based strictly on its contents. " +
-        "Consider how it interacts with the rest of the Room Reservation System.\n\n" +
-        "```kotlin\n$input\n```\n\n" +
-        "Provide the test suggestions in JSON."
-        )
-        response.asAssistantMessage().content
+        requestLLM(
+            "$systemPromptMsg\n\n" +
+                    "Now analyze the following Kotlin file and provide test suggestions based strictly on its contents. " +
+                    "Consider how it interacts with the rest of the Room Reservation System.\n\n" +
+                    "```kotlin\n$input\n```\n\n" +
+                    "Provide the test suggestions in JSON."
+        ).asAssistantMessage().content
     }
 
     suspend fun analyze(code: String): TestSuggestionsResult {
-        val agent = AIAgent(
-            promptExecutor = simpleOllamaAIExecutor(),
-            llmModel = MODEL,
-            strategy = strategy)
-        val result = cleanOutput(agent.run(code))
-        return decode(result, result)
+        return decode(
+            cleanOutput(
+                AIAgent(
+                    promptExecutor = simpleOllamaAIExecutor(),
+                    llmModel = model,
+                    strategy = strategy
+                ).run(code)
+            )
+        )
     }
 
-    private fun cleanOutput(str: String): String {
-        // try to extract from markdown blocks first
-        val regex = "```(?:json)?\\s*(\\{.*\\})\\s*```".toRegex(RegexOption.DOT_MATCHES_ALL)
-        val match = regex.find(str)
-        if (match != null) {
-            return match.groupValues[1].trim()
-        }
-        // fallback to finding the first { and last }
-        val startBrace = str.indexOf('{')
-        val endBrace = str.lastIndexOf('}')
-        return if (startBrace != -1 && endBrace != -1 && startBrace < endBrace) {
-            str.substring(startBrace, endBrace + 1).trim()
-        } else ""
-    }
-
-    private fun decode(cleanJson: String, responseString: String): TestSuggestionsResult {
-        return try {
-            val format = Json { ignoreUnknownKeys = true; coerceInputValues = true }
-            format.decodeFromString(TestSuggestionsResult.serializer(), cleanJson)
-        } catch (e: Exception) {
-            println("Failed to parse JSON. Raw response: $responseString \n$e")
-            TestSuggestionsResult(emptyList())
-        }
-    }
-
-    companion object {
-        val MODEL = OllamaModels.Meta.LLAMA_3_2
-    }
 }

@@ -1,68 +1,76 @@
 package agent
 
-import agent.models.TestSuggestion
+import agent.model.SuggestionRow
+import agent.model.TestSuggestion
+import agent.model.TestSuggestionsResult
+import agent.util.CodeScanner.buildProjectContext
+import agent.util.CodeScanner.scanFiles
+import agent.util.MarkdownBuilder
+import agent.util.ScannedFile
+import ai.koog.prompt.llm.OllamaModels
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.arguments.argument
 import com.github.ajalt.clikt.parameters.options.default
 import com.github.ajalt.clikt.parameters.options.option
 import kotlinx.coroutines.runBlocking
+import java.util.*
 
 class TestSuggestionCli : CliktCommand(name = "test-suggestion-agent") {
     val targetPath by argument(help = "File or directory path to analyze")
     val output by option("-o", "--output", help = "Output markdown file path").default("test-suggestions-report.md")
 
+    companion object {
+        val MODEL = OllamaModels.Meta.LLAMA_3_2
+    }
+
+    private val rows = mutableListOf<SuggestionRow>()
+
     override fun run() {
-        println("Initializing agent...")
         val files = scanFiles(targetPath)
         if (files.isEmpty())
             return
-        val agent = TestSuggestionAgent(buildProjectContext(files))
-        val mdBuilder = MarkdownBuilder(TestSuggestionAgent.MODEL.toString(), output)
+        val suggestAgent = TestSuggestionAgent(MODEL, buildProjectContext(files))
+        val reviewAgent = TestReviewAgent(MODEL)
         runBlocking {
-            for (file in files) {
-                processFile(agent, file, mdBuilder)
+            files.forEach { file ->
+                processFile(suggestAgent, reviewAgent, file).ifPresent { res ->
+                    logSuggestions(file, res.testSuggestions)
+                    res.testSuggestions
+                        .map { SuggestionRow.from(file.name, file.path, it) }
+                        .forEach { rows.add(it) }
+                }
             }
         }
-        mdBuilder.save()
+        MarkdownBuilder.build(MODEL.toString(), output, rows)
     }
 
-    suspend fun processFile(agent: TestSuggestionAgent, file: ScannedFile, mdBuilder: MarkdownBuilder) {
+    fun logSuggestions(file: ScannedFile, testSuggestions: List<TestSuggestion>) =
+        println("Suggestions for ${file.path}: ${testSuggestions.map { it.log() }}")
+
+    suspend fun processFile(
+        agent: TestSuggestionAgent,
+        reviewAgent: TestReviewAgent,
+        file: ScannedFile
+    ): Optional<TestSuggestionsResult> {
         try {
             println("Analyzing ${file.path}...")
-            val agentRes = agent.analyze(file.content)
-            if (agentRes.testSuggestions.isEmpty()) {
+            val result = agent.analyze(file.content)
+            if (result.testSuggestions.isEmpty()) {
                 println("No suggestions found for ${file.path}")
-                return
+                return Optional.empty()
             }
-            logSuggestions(file, agentRes.testSuggestions)
-            mdBuilder.addSuggestions(file.name, file.path, agentRes.testSuggestions)
+            println("Reviewing suggestions for ${file.path}...")
+            val refinedRes = reviewAgent.review(file.content, result)
+            if (refinedRes.testSuggestions.isEmpty()) {
+                println("No suggestions passed review for ${file.path}")
+                return Optional.empty()
+            }
+            return Optional.of(refinedRes)
         } catch (e: Exception) {
             println("❌ Failed to analyze ${file.path}: ${e.message}")
         }
+        return Optional.empty()
     }
-
-
-    private fun logSuggestions(file: ScannedFile, testSuggestions: List<TestSuggestion>) {
-        println("Suggestions for ${file.path}:")
-        for (s in testSuggestions) {
-            println("  - [${s.priority}] ${s.testName} (${s.category})")
-            println("    ${s.description}")
-            println("    Reasoning: ${s.reasoning}")
-        }
-    }
-
-    private fun scanFiles(targetPath: String): List<ScannedFile> {
-        val files = CodeScanner.scan(targetPath)
-        println(if (files.isEmpty()) "No Kotlin/Java files found at $targetPath" else "Found ${files.size} files to analyze.")
-        return files
-    }
-
-    private fun buildProjectContext(files: List<ScannedFile>): String {
-        val builder = StringBuilder()
-        files.forEach { f -> builder.appendLine(f.path) }
-        return builder.toString()
-    }
-
 
 }
 
