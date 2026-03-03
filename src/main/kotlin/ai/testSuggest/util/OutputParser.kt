@@ -1,18 +1,18 @@
-package agent.util
+package ai.testSuggest.util
 
-import agent.model.TestSuggestionsResult
+import ai.testSuggest.model.Analyses
 import kotlinx.serialization.json.Json
 
 class OutputParser {
 
     companion object {
-        fun decode(json: String): TestSuggestionsResult {
+        fun decode(json: String): Analyses {
             return try {
                 val format = Json { ignoreUnknownKeys = true; coerceInputValues = true }
-                format.decodeFromString(TestSuggestionsResult.serializer(), json)
+                format.decodeFromString(Analyses.serializer(), json)
             } catch (e: Exception) {
                 println("Failed to parse JSON. Raw response: $json \n$e")
-                TestSuggestionsResult(emptyList())
+                Analyses(emptyList())
             }
         }
 

@@ -1,9 +1,9 @@
-package agent.model
+package ai.testSuggest.model
 
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TestSuggestion(
+data class Analysis(
     val testName: String,
     val description: String,
     val category: String,
@@ -19,6 +19,6 @@ data class TestSuggestion(
 }
 
 @Serializable
-data class TestSuggestionsResult(
-    val testSuggestions: List<TestSuggestion>
+data class Analyses(
+    val analyses: List<Analysis>
 )

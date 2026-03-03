@@ -1,8 +1,8 @@
-package agent
+package ai.testSuggest.agent
 
-import agent.model.TestSuggestionsResult
-import agent.util.OutputParser.Companion.cleanOutput
-import agent.util.OutputParser.Companion.decode
+import ai.testSuggest.model.Analyses
+import ai.testSuggest.util.OutputParser.Companion.cleanOutput
+import ai.testSuggest.util.OutputParser.Companion.decode
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.functionalStrategy
 import ai.koog.agents.core.dsl.extension.asAssistantMessage
@@ -10,7 +10,7 @@ import ai.koog.agents.core.dsl.extension.requestLLM
 import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLModel
 
-class TestSuggestionAgent(val model: LLModel, val projectContext: String) {
+class AnalyzerAgent(val model: LLModel, projectContext: String) {
 
     init {
         println("Using model '$model'...")
@@ -51,7 +51,7 @@ class TestSuggestionAgent(val model: LLModel, val projectContext: String) {
         ).asAssistantMessage().content
     }
 
-    suspend fun analyze(code: String): TestSuggestionsResult {
+    suspend fun analyze(code: String): Analyses {
         return decode(
             cleanOutput(
                 AIAgent(

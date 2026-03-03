@@ -1,8 +1,8 @@
-package agent
+package ai.testSuggest.agent
 
-import agent.model.TestSuggestionsResult
-import agent.util.OutputParser.Companion.cleanOutput
-import agent.util.OutputParser.Companion.decode
+import ai.testSuggest.model.Analyses
+import ai.testSuggest.util.OutputParser.Companion.cleanOutput
+import ai.testSuggest.util.OutputParser.Companion.decode
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.functionalStrategy
 import ai.koog.agents.core.dsl.extension.asAssistantMessage
@@ -11,7 +11,7 @@ import ai.koog.prompt.executor.llms.all.simpleOllamaAIExecutor
 import ai.koog.prompt.llm.LLModel
 import kotlinx.serialization.json.Json
 
-class TestReviewAgent(val model: LLModel) {
+class ReviewerAgent(val model: LLModel) {
 
     init {
         println("Using model '${model}' for Review Agent...")
@@ -46,7 +46,7 @@ class TestReviewAgent(val model: LLModel) {
         }
     """.trimIndent()
 
-    private val strategy = functionalStrategy<Pair<String, TestSuggestionsResult>, String> { input ->
+    private val strategy = functionalStrategy<Pair<String, Analyses>, String> { input ->
         val code = input.first
         val suggestionsJson = try {
             Json.encodeToString(input.second)
@@ -63,7 +63,7 @@ class TestReviewAgent(val model: LLModel) {
         response.asAssistantMessage().content
     }
 
-    suspend fun review(code: String, rawSuggestions: TestSuggestionsResult): TestSuggestionsResult {
+    suspend fun review(code: String, rawSuggestions: Analyses): Analyses {
         return decode(
             cleanOutput(
                 AIAgent(
